@@ -1,24 +1,32 @@
 <?php 
-// 1. Soo geli xiriirka database-ka
+// 1. Soo geli xiriirka database-ka (Kaas oo adeegsanaya $pdo)
 include 'db.php';
 
 // 2. Soo geli Header-ka qaybta sare
 include 'header.php';
 
-// Nidaamka raadinta (Search bar) si ammaan ah
+// Nidaamka raadinta (Search bar) oo loo baddalay PDO ammaan ah
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 
 if (!empty($search)) {
-    $search_safe = $conn->real_escape_string($search);
-    $sql = "SELECT * FROM posts WHERE title LIKE '%$search_safe%' OR content LIKE '%$search_safe%' ORDER BY created_at DESC";
+    // Isticmaalka Prepared Statements ee PDO si loogu guuleysto amniga ugu sarreeya
+    $sql = "SELECT * FROM posts WHERE title LIKE :search_title OR content LIKE :search_content ORDER BY created_at DESC";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        'search_title'   => "%$search%",
+        'search_content' => "%$search%"
+    ]);
+
 } else {
     $sql = "SELECT * FROM posts ORDER BY created_at DESC";
+    $stmt = $pdo->query($sql);
 }
-$result = $conn->query($sql);
+$posts = $stmt->fetchAll();
 
-// 3. Soo jiid 3-da maqaal ee ugu dambeeyay si loogu muujiyo Sidebar-ka
+// 3. Soo jiid 3-da maqaal ee ugu dambeeyay ee Sidebar-ka (Habka PDO)
 $sql_recent = "SELECT id, title FROM posts ORDER BY created_at DESC LIMIT 3";
-$result_recent = $conn->query($sql_recent);
+$stmt_recent = $pdo->query($sql_recent);
+$recent_posts = $stmt_recent->fetchAll();
 ?>
 
     <header class="blog-header text-center mb-5 shadow-sm" style="background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); padding: 45px 0;">
@@ -33,9 +41,10 @@ $result_recent = $conn->query($sql_recent);
 
     <main class="container">
         <div class="row">
+            <!-- QAYBTA BIDIX: MAQAALLADA -->
             <div class="col-lg-8">
-                <?php if ($result && $result->num_rows > 0): ?>
-                    <?php while($row = $result->fetch_assoc()): ?>
+                <?php if (count($posts) > 0): ?>
+                    <?php foreach ($posts as $row): ?>
                         <article class="card mb-4 blog-card border-0 rounded-3 overflow-hidden bg-white shadow-sm">
                             <div class="card-body p-4">
                                 <div class="text-muted small mb-2 d-flex align-items-center gap-2">
@@ -55,7 +64,7 @@ $result_recent = $conn->query($sql_recent);
                                 </a>
                             </div>
                         </article>
-                    <?php endwhile; ?>
+                    <?php endforeach; ?>
                 <?php else: ?>
                     <div class="alert alert-info p-5 text-center border-0 rounded-3 shadow-sm bg-white">
                         <i class="fas fa-file-alt fa-3x mb-3 text-warning"></i>
@@ -65,6 +74,7 @@ $result_recent = $conn->query($sql_recent);
                 <?php endif; ?>
             </div>
 
+            <!-- QAYBTA MIDIG: SIDEBAR -->
             <div class="col-lg-4">
                 <div class="card p-4 mb-4 border-0 rounded-3 shadow-sm bg-white">
                     <h5 class="fw-bold text-dark mb-3"><i class="fas fa-search me-2 text-warning"></i>Baadi Goob</h5>
@@ -81,15 +91,15 @@ $result_recent = $conn->query($sql_recent);
                     <div class="d-flex flex-column gap-3">
                         <?php 
                         $count = 1;
-                        if ($result_recent && $result_recent->num_rows > 0): 
-                            while($recent = $result_recent->fetch_assoc()): 
+                        if (count($recent_posts) > 0): 
+                            foreach ($recent_posts as $recent): 
                         ?>
                                 <a href="view-post.php?id=<?php echo $recent['id']; ?>" class="text-decoration-none text-secondary d-flex gap-2 align-items-start hover-link">
                                     <span class="badge bg-danger-subtle text-danger rounded-circle p-2" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><?php echo $count++; ?></span>
                                     <span class="fw-semibold small text-dark hover-warning-text"><?php echo htmlspecialchars($recent['title'], ENT_QUOTES, 'UTF-8'); ?></span>
                                 </a>
                         <?php 
-                            endwhile;
+                            endforeach;
                         else:
                         ?>
                             <span class="small text-muted">Weli maqaallo kale ma jiraan.</span>
